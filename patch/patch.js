@@ -139,7 +139,13 @@ if(mapBuf){
       return {line:lo,col:pos-lineStarts[lo]}; };
     const lookup=(gl,gc)=>{
       const segs=dec[gl]; if(!segs||!segs.length) return null;
-      let best=null; for(const s of segs){ if(s[0]<=gc) best=s; else break; }
+      // 一个压缩行可有数十万个映射段，查找最后一个不超过目标列的段。
+      let lo=0, hi=segs.length;
+      while(lo<hi){
+        const mid=(lo+hi)>>>1;
+        if(segs[mid][0]<=gc) lo=mid+1; else hi=mid;
+      }
+      const best=segs[lo-1];
       if(!best||best[1]<0) return null;
       return map.sources[best[1]]||null;
     };
@@ -210,11 +216,14 @@ while(i<src.length){
   i++;
 }
 edits.sort((a,b)=>b.start-a.start);
-let out=src, prev=Infinity, overlap=0;
+const parts=[];
+let prev=src.length, overlap=0;
 for(const e of edits){
   if(e.end>prev){ overlap++; continue; }
-  out=out.slice(0,e.start)+e.text+out.slice(e.end); prev=e.start;
+  parts.push(src.slice(e.end,prev),e.text); prev=e.start;
 }
+parts.push(src.slice(0,prev));
+const out=parts.reverse().join("");
 console.log('翻译替换 '+litHit+' 处，标识符重命名 '+idHit+' 处，跳过 '+skipped+' 处'+(overlap?('，冲突 '+overlap):''));
 
 /* ---------- 5. 生成并注入「存档双向兼容层」 ---------- */
@@ -223,7 +232,11 @@ const nameLike=Object.entries(translations).filter(([k])=>
   k.length<=48 && !/[\n\t]/.test(k) && !/[*_`]/.test(k) && /^[A-Za-z]/.test(k));
 /* 结构性键（rename-idents）：中文 -> 原版真正的键，反查时优先级最高。
    少了它，「时间碎片」会被反查成显示名 "Time Piece"，原版查 Resource.TimePieces 就落空。 */
-const {makeShim, buildKeyMap, extractProtectedValues}=require('./shim.js');
+const {extractNames, makeShim, buildKeyMap, extractProtectedValues}=require('./shim.js');
+// 检查实际生成的动作名，避免后注册的升级覆盖校园建筑。
+const actionNames=new Set(extractNames(out,'getName'));
+const collisions=extractNames(out,'getBuildingName').filter(name=>actionNames.has(name));
+if(collisions.length) throw new Error('建筑和动作重名，请区分译名：'+collisions.join('、'));
 const keyMap=buildKeyMap(renameMap, src, translations);
 /* 自指枚举的值（Combat/None/Cost/Loot）：汉化刻意保留英文，读存档时也绝不能翻，
    否则 explorationStatus===z.ExplorationStatus.Combat 之类的比较会全部落空 */

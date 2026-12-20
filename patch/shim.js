@@ -16,10 +16,7 @@
  *      Slow(法术名)/Slowed(只在 grantTemporaryEffect 里当显示名用)
  *        -> lastSpellCastTimes 的键翻错，CD 记录丢失
  *    顺序：getName -> getSpellName -> getBuildingName。
- *    建筑名放最后，是因为 Dimensional Artifact(建筑) 与 Dimensional Artifacts(怪物) 同译「次元造物」，
- *    而 buildings 容器的键取 getBuildingName()；怪物在存档里一律按 camelCase id 存
- *    （timesEnemyDefeated / creatureAllocation / currentEnemy.id 都是 mouse、schoolBasementB3 这种），
- *    从不用显示名，所以建筑名优先是安全的。
+ *    建筑和升级共享动作注册表，必须在翻译时区分，不能靠反查顺序修复重名。
  *
  * 2) 结构性键（rename-idents）：键取的是枚举「成员的值」，不一定等于成员名：
  *      e.TimePieces = "Time Pieces"   -> 键是 "Time Pieces"，不是 "TimePieces"
@@ -81,7 +78,27 @@ function buildKeyMap(renameMap, src, translations){
   return K;
 }
 
+// v1.4 将这五项升级的购买标记按建筑名（单数）写出。
+// 只迁移升级和历史标记，不改 buildings 下的建筑名。
+const legacyUpgrades = {
+  "Mana Battery": "Mana Batteries",
+  "Mana Crystal": "Mana Crystals",
+  "Mana Cascade": "Mana Cascades",
+  "Dimensional Artifact": "Dimensional Artifacts",
+  "Researcher Villa": "Researcher Villas"
+};
+
 function makeShim(M, K, enumValues){
+  const aliases = {};
+  const prefix = M["upgrade:"] || "upgrade:";
+  for(const [building, upgrade] of Object.entries(legacyUpgrades)){
+    for(const history of ["", "ever_"]){
+      const target = history + prefix + (M[upgrade] || upgrade);
+      for(const name of [building, upgrade, M[building], M[upgrade]].filter(Boolean)){
+        for(const tag of ["upgrade:", prefix]) aliases[history + tag + name] = target;
+      }
+    }
+  }
   const mapJson=JSON.stringify(M||{});
   const keyJson=JSON.stringify(K||{});
   const enumJson=JSON.stringify(enumValues||[]);
@@ -94,6 +111,7 @@ function makeShim(M, K, enumValues){
     'var R={};',
     'for(var k in M){if(has.call(M,k))R[M[k]]=k;}',
     'for(var k in K){if(has.call(K,k))R[k]=K[k];}',
+    'var aliases='+JSON.stringify(aliases)+';',
     'var KEY="PlayerContextState";',
     'function looksLikeSave(o){return !!o&&typeof o==="object"&&!Array.isArray(o)&&!!o.resources&&!!o.global;}',
     'function isPlain(o){var p=Object.getPrototypeOf(o);return p===Object.prototype||p===null;}',
@@ -123,6 +141,7 @@ function makeShim(M, K, enumValues){
     '  return s;',
     '}',
     'function mapKey(s,T,F){',
+    '  if(T===M&&has.call(aliases,s))return aliases[s];',
     '  if(has.call(T,s))return T[s];',
     '  if(F===FRW&&!/[\\u4e00-\\u9fff]/.test(s))return s;',
     '  var r=frag(s,F);',
@@ -185,4 +204,4 @@ function makeShim(M, K, enumValues){
     '   整串查不到表时按名字片段再翻一次。\n'+
     '   */\n'+js+'\n</script>';
 }
-module.exports={makeShim, buildKeyMap, extractProtectedValues};
+module.exports={extractNames, makeShim, buildKeyMap, extractProtectedValues};

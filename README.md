@@ -3,9 +3,17 @@
 [Magic Research](https://store.steampowered.com/app/2311680/Magic_Research/)（Steam AppID **2311680**）的简体中文汉化，
 覆盖界面、法术、物品、建筑、升级、挑战、地下城、图鉴、帮助说明书、事件与剧情等 3022 条词条。
 
+## v1.5 更新
+
+修复 [Issue #1](https://github.com/Dobo233/MagicResearch-zh-CN/issues/1)。法力电池、次元造物、法力瀑布、法力水晶和研究员别墅的升级名称增加「建造技术」，避免覆盖建筑。兼容 v1.4 写出的旧升级标记。
+
+从旧版更新时，请先导出存档备份，退出游戏，再运行包内的 install.bat。进入游戏后，先确认已购买对应升级，再到校园查看建筑。旧档仍保留购买标记时，补丁会在读档时自动转换。已丢失的进度无法凭空恢复。
+
+本次共调整 103 条词条，包括 9 个学派的等级加成说明、学徒施法预设和战斗提示。
+
 ## 下载
 
-到 [**Releases**](../../releases/latest) 下载 `MagicResearch-中文汉化补丁-v1.4.zip`，解压到任意位置。
+到 [**Releases**](https://github.com/Dobo233/MagicResearch-zh-CN/releases/latest) 下载 `MagicResearch-zh-CN-v1.5.zip`，解压到任意位置。
 
 ## 使用方法
 
